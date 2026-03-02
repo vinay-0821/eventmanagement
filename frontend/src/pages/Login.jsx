@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import api from '../services/api'
+import './Login.css'
 
 function Login() {
   const [email, setEmail] = useState('')
@@ -40,45 +41,63 @@ function Login() {
   }
 
   return (
-    <div>
-      <h2>Login</h2>
+    <div className="login-page">
+      <div className="login-wrapper">
+        <h2>Welcome back</h2>
+        <p className="login-subtitle">Sign in to your account</p>
 
-      {error && <p>{error}</p>}
+        {error && <p className="login-error">{error}</p>}
 
-      <form onSubmit={handleLogin}>
-        <input
-          type="text"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
+        <form className="login-form" onSubmit={handleLogin}>
+          <div className="input-group">
+            <label>Email</label>
+            <input
+              type="text"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </div>
 
-        <input
-          type={showPassword ? 'text' : 'password'}
-          placeholder="Password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-        />
+          <div className="input-group">
+            <label>Password</label>
+            <div className="password-wrapper">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                placeholder="Enter your password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+              <button
+                type="button"
+                className="toggle-password-btn"
+                onClick={() => setShowPassword(!showPassword)}
+              >
+                {showPassword ? 'Hide' : 'Show'}
+              </button>
+            </div>
+          </div>
 
-        <button
-          type="button"
-          onClick={() => setShowPassword(!showPassword)}
-        >
-          {showPassword ? 'Hide Password' : 'Show Password'}
+          <button type="submit" className="login-btn">
+            Login
+          </button>
+        </form>
+
+        <div className="divider">
+          <span>or</span>
+        </div>
+
+        <button className="google-btn" onClick={handleGoogleLogin}>
+          <span className="google-icon"></span>
+          Continue with Google
         </button>
 
-        <button type="submit">Login</button>
-      </form>
-
-      <button onClick={handleGoogleLogin}>
-        Login with Google
-      </button>
-
-      <p>
-        Don't have an account? <Link to="/signup">Sign up</Link>
-      </p>
+        <p className="login-footer">
+          Don't have an account? <Link to="/signup">Sign up</Link>
+        </p>
+      </div>
     </div>
   )
 }

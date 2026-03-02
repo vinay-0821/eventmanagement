@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import api from '../services/api'
+import './Signup.css'
 
 function Signup() {
   const [name, setName] = useState('')
@@ -27,11 +28,6 @@ function Signup() {
       return setError('Invalid email format')
     }
 
-    // OPTIONAL: Restrict only Gmail
-    // if (!email.endsWith('@gmail.com')) {
-    //   return setError('Only Gmail accounts allowed')
-    // }
-
     if (password.length < 6) {
       return setError('Password must be at least 6 characters')
     }
@@ -49,53 +45,74 @@ function Signup() {
   }
 
   return (
-    <div>
-      <h2>Sign Up</h2>
+    <div className="signup-page">
+      <div className="signup-wrapper">
+        <h2>Create Account</h2>
+        <p className="signup-subtitle">Join us today, it's free!</p>
 
-      {error && <p>{error}</p>}
+        {error && <p className="signup-error">{error}</p>}
 
-      <form onSubmit={handleSignup}>
-        <input
-          type="text"
-          placeholder="Name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-        />
+        <form className="signup-form" onSubmit={handleSignup}>
+          <div className="input-group">
+            <label>Full Name</label>
+            <input
+              type="text"
+              placeholder="John Doe"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+            />
+          </div>
 
-        <input
-          type="text"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
+          <div className="input-group">
+            <label>Email</label>
+            <input
+              type="text"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </div>
 
-        <input
-          type={showPassword ? 'text' : 'password'}
-          placeholder="Password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-        />
+          <div className="input-group">
+            <label>Password</label>
+            <div className="password-wrapper">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                placeholder="Min. 6 characters"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+              <button
+                type="button"
+                className="toggle-password-btn"
+                onClick={() => setShowPassword(!showPassword)}
+              >
+                {showPassword ? 'Hide' : 'Show'}
+              </button>
+            </div>
+          </div>
 
-        <button
-          type="button"
-          onClick={() => setShowPassword(!showPassword)}
-        >
-          {showPassword ? 'Hide Password' : 'Show Password'}
+          <button type="submit" className="signup-btn">
+            Create Account
+          </button>
+        </form>
+
+        <div className="divider">
+          <span>or</span>
+        </div>
+
+        <button className="google-btn" onClick={handleGoogleSignup}>
+          <span className="google-icon"></span>
+          Sign up with Google
         </button>
 
-        <button type="submit">Create Account</button>
-      </form>
-
-      <button onClick={handleGoogleSignup}>
-        Sign Up with Google
-      </button>
-
-      <p>
-        Already have an account? <Link to="/login">Login</Link>
-      </p>
+        <p className="signup-footer">
+          Already have an account? <Link to="/login">Login</Link>
+        </p>
+      </div>
     </div>
   )
 }

@@ -1,0 +1,370 @@
+/* Dashboard.css */
+
+.dashboard-page,
+.dashboard-page * {
+  box-sizing: border-box;
+}
+
+.dashboard-page {
+  font-family: 'Inter', 'Segoe UI', sans-serif;
+  background: #f3f4f8;
+  min-height: 100vh;
+}
+
+/* ─── Navbar ─────────────────────────────────────── */
+.dashboard-nav {
+  background: #ffffff;
+  border-bottom: 1px solid #e5e7eb;
+  padding: 0 32px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+}
+
+.nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nav-logo {
+  font-size: 22px;
+}
+
+.nav-title {
+  font-size: 20px;
+  font-weight: 700;
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.nav-auth-links {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.nav-link {
+  color: #667eea;
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+  padding: 6px 12px;
+  border-radius: 8px;
+  transition: background 0.2s;
+}
+
+.nav-link:hover {
+  background: rgba(102, 126, 234, 0.08);
+}
+
+.nav-signup-btn {
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 18px;
+  border-radius: 10px;
+  text-decoration: none;
+  transition: opacity 0.2s, box-shadow 0.2s;
+  box-shadow: 0 3px 10px rgba(102, 126, 234, 0.35);
+}
+
+.nav-signup-btn:hover {
+  opacity: 0.9;
+  box-shadow: 0 5px 15px rgba(102, 126, 234, 0.45);
+}
+
+.logout-btn {
+  background: #fff;
+  color: #dc2626;
+  font-size: 14px;
+  font-weight: 600;
+  border: 1.5px solid #fecaca;
+  padding: 8px 18px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.logout-btn:hover {
+  background: #fef2f2;
+  border-color: #dc2626;
+}
+
+/* ─── Main Layout ────────────────────────────────── */
+.dashboard-main {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 36px 24px 60px;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+
+/* ─── Error ──────────────────────────────────────── */
+.dashboard-error {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-size: 14px;
+  text-align: center;
+}
+
+/* ─── Section ────────────────────────────────────── */
+.events-section,
+.create-section {
+  background: #ffffff;
+  border-radius: 20px;
+  padding: 28px 28px 32px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 22px;
+}
+
+.section-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #1a1a2e;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.section-icon {
+  font-size: 18px;
+}
+
+.event-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b7280;
+  background: #f3f4f8;
+  padding: 4px 12px;
+  border-radius: 20px;
+}
+
+/* ─── Events Grid ────────────────────────────────── */
+.events-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+/* ─── Event Card ─────────────────────────────────── */
+.event-card {
+  border-radius: 14px;
+  padding: 18px 20px;
+  border: 1.5px solid #e5e7eb;
+  background: #fafafa;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.event-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+}
+
+.system-event {
+  border-left: 4px solid #667eea;
+}
+
+.my-event {
+  border-left: 4px solid #764ba2;
+}
+
+.event-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.event-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #1a1a2e;
+  line-height: 1.4;
+}
+
+.event-badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 20px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.event-badge.system {
+  background: rgba(102, 126, 234, 0.12);
+  color: #667eea;
+}
+
+.event-badge.mine {
+  background: rgba(118, 75, 162, 0.12);
+  color: #764ba2;
+}
+
+.event-description {
+  font-size: 13px;
+  color: #6b7280;
+  margin-bottom: 12px;
+  line-height: 1.5;
+}
+
+.event-time {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #9ca3af;
+  font-weight: 500;
+}
+
+.time-icon {
+  font-size: 12px;
+}
+
+/* ─── Empty State ────────────────────────────────── */
+.empty-state {
+  text-align: center;
+  padding: 36px 20px;
+  color: #9ca3af;
+  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.empty-icon {
+  font-size: 36px;
+}
+
+/* ─── Create Event Wrapper ───────────────────────── */
+.create-event-wrapper {
+  background: #f9fafb;
+  border-radius: 14px;
+  padding: 24px;
+  border: 1.5px dashed #d1d5db;
+}
+
+/* ─── Guest CTA ──────────────────────────────────── */
+.guest-cta {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: 20px;
+  padding: 40px 32px;
+  text-align: center;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.cta-icon {
+  font-size: 40px;
+  margin-bottom: 4px;
+}
+
+.guest-cta h3 {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.guest-cta p {
+  font-size: 14px;
+  opacity: 0.85;
+  margin-bottom: 8px;
+}
+
+.cta-buttons {
+  display: flex;
+  gap: 14px;
+  margin-top: 8px;
+}
+
+.cta-btn-outline {
+  padding: 10px 24px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  color: #fff;
+  text-decoration: none;
+  transition: background 0.2s;
+}
+
+.cta-btn-outline:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.cta-btn-fill {
+  padding: 10px 24px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  background: #fff;
+  color: #764ba2;
+  text-decoration: none;
+  transition: opacity 0.2s;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.cta-btn-fill:hover {
+  opacity: 0.92;
+}
+
+/* ─── Responsive ─────────────────────────────────── */
+@media (max-width: 600px) {
+  .dashboard-nav {
+    padding: 0 16px;
+  }
+
+  .dashboard-main {
+    padding: 20px 16px 48px;
+  }
+
+  .events-section,
+  .create-section {
+    padding: 20px 16px;
+  }
+
+  .events-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cta-buttons {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .cta-btn-outline,
+  .cta-btn-fill {
+    text-align: center;
+  }
+}
