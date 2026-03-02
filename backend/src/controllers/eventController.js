@@ -43,3 +43,64 @@ exports.createEvent = async (req, res) => {
     res.status(500).json({ message: err.message })
   }
 }
+
+exports.updateEvent = async (req, res) => {
+  try {
+    const userId = req.user.id
+    const eventId = req.params.id
+    const { title, description, start_time, end_time } = req.body
+
+    if (!title || !start_time || !end_time) {
+      return res.status(400).json({ message: 'Missing required fields' })
+    }
+
+    // Check event belongs to user
+    const [existing] = await db.query(
+      'SELECT * FROM events WHERE id = ? AND user_id = ?',
+      [eventId, userId]
+    )
+
+    if (existing.length === 0) {
+      return res.status(403).json({ message: 'Unauthorized or event not found' })
+    }
+
+    await db.query(
+      `UPDATE events 
+       SET title = ?, description = ?, start_time = ?, end_time = ?, status = 'PENDING'
+       WHERE id = ?`,
+      [title, description, start_time, end_time, eventId]
+    )
+
+    res.json({ message: 'Event updated successfully' })
+
+  } catch (err) {
+    res.status(500).json({ message: err.message })
+  }
+}
+
+exports.deleteEvent = async (req, res) => {
+  try {
+    const userId = req.user.id
+    const eventId = req.params.id
+
+    // Check event belongs to user
+    const [existing] = await db.query(
+      'SELECT * FROM events WHERE id = ? AND user_id = ?',
+      [eventId, userId]
+    )
+
+    if (existing.length === 0) {
+      return res.status(403).json({ message: 'Unauthorized or event not found' })
+    }
+
+    await db.query(
+      'DELETE FROM events WHERE id = ?',
+      [eventId]
+    )
+
+    res.json({ message: 'Event deleted successfully' })
+
+  } catch (err) {
+    res.status(500).json({ message: err.message })
+  }
+}

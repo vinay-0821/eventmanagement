@@ -9,4 +9,8 @@ router.get('/', authenticate, eventController.getUserEvents)
 // Create event
 router.post('/', authenticate, eventController.createEvent)
 
+router.put('/:id', authenticate, eventController.updateEvent)
+
+router.delete('/:id', authenticate, eventController.deleteEvent)
+
 module.exports = router

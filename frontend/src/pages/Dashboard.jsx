@@ -1,45 +1,82 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import api from '../services/api'
 import CreateEvent from '../components/CreateEvent'
 import { Link } from 'react-router-dom'
 import './Dashboard.css'
 
 function Dashboard() {
-  useEffect(() => {
+  const [token, setToken] = useState(() => {
     const params = new URLSearchParams(window.location.search)
     const tokenFromUrl = params.get('token')
     if (tokenFromUrl) {
       localStorage.setItem('token', tokenFromUrl)
       window.history.replaceState({}, document.title, '/')
+      return tokenFromUrl
     }
-  }, [])
+    return localStorage.getItem('token')
+  })
 
   const [systemEvents, setSystemEvents] = useState([])
   const [myEvents, setMyEvents] = useState([])
   const [error, setError] = useState('')
+  const [editingEvent, setEditingEvent] = useState(null)
+  const [editForm, setEditForm] = useState({ title: '', description: '', start_time: '', end_time: '' })
+  const [deleteConfirmId, setDeleteConfirmId] = useState(null)
 
-  const token = localStorage.getItem('token')
+  // Defined outside useEffect so it's accessible everywhere
+  const loadEvents = useCallback(async () => {
+    let isMounted = true
+    try {
+      const sysRes = await api.get('/system-events')
+      if (isMounted) setSystemEvents(sysRes.data)
 
-  useEffect(() => {
-    const loadEvents = async () => {
-      try {
-        const sysRes = await api.get('/system-events')
-        setSystemEvents(sysRes.data)
-        if (token) {
-          const myRes = await api.get('/events')
-          setMyEvents(myRes.data)
-        }
-      } catch (err) {
-        console.log(err)
+      if (token) {
+        const myRes = await api.get('/events')
+        if (isMounted) setMyEvents(myRes.data)
+      } else {
+        if (isMounted) setMyEvents([])
+      }
+    } catch (err) {
+      if (isMounted) {
         setError(err.response?.data?.message || 'Failed to load events')
       }
     }
-    loadEvents()
+    return () => { isMounted = false }
+  }, [token])
+
+  useEffect(() => {
+    let ignore = false
+
+    async function load() {
+      try {
+        const sysRes = await api.get('/system-events')
+        if (!ignore) setSystemEvents(sysRes.data)
+
+        if (token) {
+          const myRes = await api.get('/events')
+          if (!ignore) setMyEvents(myRes.data)
+        } else {
+          if (!ignore) setMyEvents([])
+        }
+
+      } catch (err) {
+        if (!ignore) {
+          setError(err.response?.data?.message || 'Failed to load events')
+        }
+      }
+    }
+
+    load()
+
+    return () => {
+      ignore = true
+    }
+
   }, [token])
 
   const handleLogout = () => {
     localStorage.removeItem('token')
-    window.location.reload()
+    setToken(null)
   }
 
   const formatTime = (time) => {
@@ -50,13 +87,53 @@ function Dashboard() {
     })
   }
 
+  const startEdit = (event) => {
+    setEditingEvent(event.id)
+    setEditForm({
+      title: event.title,
+      description: event.description || '',
+      start_time: event.start_time?.slice(0, 16) || '',
+      end_time: event.end_time?.slice(0, 16) || ''
+    })
+  }
+
+  const cancelEdit = () => {
+    setEditingEvent(null)
+    setEditForm({ title: '', description: '', start_time: '', end_time: '' })
+  }
+
+  const handleEditSubmit = async (eventId) => {
+    if (!editForm.title || !editForm.start_time || !editForm.end_time) return
+    try {
+      await api.put(`/events/${eventId}`, {
+        title: editForm.title,
+        description: editForm.description,
+        start_time: editForm.start_time,
+        end_time: editForm.end_time
+      })
+      setEditingEvent(null)
+      loadEvents()
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to update event')
+    }
+  }
+
+  const handleDelete = async (eventId) => {
+    try {
+      await api.delete(`/events/${eventId}`)
+      setDeleteConfirmId(null)
+      loadEvents()
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to delete event')
+    }
+  }
+
   return (
     <div className="dashboard-page">
-      {/* Navbar */}
       <nav className="dashboard-nav">
         <div className="nav-brand">
           <span className="nav-logo">📅</span>
-          <span className="nav-title">EventSync</span>
+          <span className="nav-title">EventDashboard</span>
         </div>
         <div className="nav-actions">
           {token ? (
@@ -70,11 +147,9 @@ function Dashboard() {
         </div>
       </nav>
 
-      {/* Main Content */}
       <main className="dashboard-main">
         {error && <div className="dashboard-error">{error}</div>}
 
-        {/* System Events */}
         <section className="events-section">
           <div className="section-header">
             <h2 className="section-title">
@@ -102,7 +177,7 @@ function Dashboard() {
                   <div className="event-time">
                     <span className="time-icon">🕐</span>
                     {formatTime(event.start_time)}
-                    {event.end_time && <> &rarr; {formatTime(event.end_time)}</>}
+                    {event.end_time && <> → {formatTime(event.end_time)}</>}
                   </div>
                 </div>
               ))}
@@ -110,7 +185,6 @@ function Dashboard() {
           )}
         </section>
 
-        {/* My Events + Create Event (logged in only) */}
         {token && (
           <>
             <section className="events-section">
@@ -130,18 +204,72 @@ function Dashboard() {
                 <div className="events-grid">
                   {myEvents.map(event => (
                     <div className="event-card my-event" key={event.id}>
-                      <div className="event-card-header">
-                        <h4 className="event-title">{event.title}</h4>
-                        <span className="event-badge mine">Mine</span>
-                      </div>
-                      {event.description && (
-                        <p className="event-description">{event.description}</p>
+                      {editingEvent === event.id ? (
+                        <div className="edit-form">
+                          <input
+                            className="edit-input"
+                            type="text"
+                            placeholder="Title"
+                            value={editForm.title}
+                            onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+                          />
+                          <input
+                            className="edit-input"
+                            type="text"
+                            placeholder="Description"
+                            value={editForm.description}
+                            onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                          />
+                          <div className="edit-time-row">
+                            <input
+                              className="edit-input"
+                              type="datetime-local"
+                              value={editForm.start_time}
+                              onChange={(e) => setEditForm({ ...editForm, start_time: e.target.value })}
+                            />
+                            <input
+                              className="edit-input"
+                              type="datetime-local"
+                              value={editForm.end_time}
+                              onChange={(e) => setEditForm({ ...editForm, end_time: e.target.value })}
+                            />
+                          </div>
+                          <div className="edit-actions">
+                            <button className="save-btn" onClick={() => handleEditSubmit(event.id)}>✓ Save</button>
+                            <button className="cancel-btn" onClick={cancelEdit}>✕ Cancel</button>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="event-card-header">
+                            <h4 className="event-title">{event.title}</h4>
+                            <span className="event-badge mine">Mine</span>
+                          </div>
+                          {event.description && (
+                            <p className="event-description">{event.description}</p>
+                          )}
+                          <div className="event-time">
+                            <span className="time-icon">🕐</span>
+                            {formatTime(event.start_time)}
+                            {event.end_time && <> → {formatTime(event.end_time)}</>}
+                          </div>
+
+                          {deleteConfirmId === event.id ? (
+                            <div className="delete-confirm">
+                              <p>Delete this event?</p>
+                              <div className="delete-confirm-actions">
+                                <button className="confirm-delete-btn" onClick={() => handleDelete(event.id)}>Yes, Delete</button>
+                                <button className="cancel-btn" onClick={() => setDeleteConfirmId(null)}>Cancel</button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="card-actions">
+                              <button className="edit-btn" onClick={() => startEdit(event)}>✏️ Edit</button>
+                              <button className="delete-btn" onClick={() => setDeleteConfirmId(event.id)}>🗑️ Delete</button>
+                            </div>
+                          )}
+                        </>
                       )}
-                      <div className="event-time">
-                        <span className="time-icon">🕐</span>
-                        {formatTime(event.start_time)}
-                        {event.end_time && <> &rarr; {formatTime(event.end_time)}</>}
-                      </div>
                     </div>
                   ))}
                 </div>
@@ -155,13 +283,12 @@ function Dashboard() {
                 </h2>
               </div>
               <div className="create-event-wrapper">
-                <CreateEvent onEventCreated={() => window.location.reload()} />
+                <CreateEvent onEventCreated={loadEvents} />
               </div>
             </section>
           </>
         )}
 
-        {/* CTA for guests */}
         {!token && (
           <div className="guest-cta">
             <span className="cta-icon">🔐</span>
