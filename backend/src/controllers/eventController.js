@@ -110,18 +110,36 @@ exports.addToCalendar = async (req, res) => {
   try {
     const userId = req.user.id
     const eventId = req.params.id
+    const { type } = req.body   // 👈 IMPORTANT
 
-    // Fetch the event (must belong to user OR be a system event)
-    const [rows] = await db.query(
-      'SELECT * FROM events WHERE id = ?',
-      [eventId]
-    )
+    let event
 
-    if (rows.length === 0) {
-      return res.status(404).json({ message: 'Event not found' })
+    if (type === 'SYSTEM') {
+      // 🔥 Fetch from system_events
+      const [rows] = await db.query(
+        'SELECT * FROM system_events WHERE id = ?',
+        [eventId]
+      )
+
+      if (rows.length === 0) {
+        return res.status(404).json({ message: 'System event not found' })
+      }
+
+      event = rows[0]
+
+    } else {
+      // ✅ EXISTING USER LOGIC (unchanged)
+      const [rows] = await db.query(
+        'SELECT * FROM events WHERE id = ? AND user_id = ?',
+        [eventId, userId]
+      )
+
+      if (rows.length === 0) {
+        return res.status(404).json({ message: 'Event not found' })
+      }
+
+      event = rows[0]
     }
-
-    const event = rows[0]
 
     const calendarEvent = await createCalendarEvent(userId, {
       title: event.title,
@@ -138,8 +156,8 @@ exports.addToCalendar = async (req, res) => {
 
   } catch (err) {
     if (err.message === 'Google account not connected') {
-      return res.status(403).json({ 
-        message: 'Please sign in with Google to add events to your calendar' 
+      return res.status(403).json({
+        message: 'Please sign in with Google to add events to your calendar'
       })
     }
     res.status(500).json({ message: err.message })

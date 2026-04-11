@@ -30,7 +30,12 @@ function Login() {
     try {
       const res = await api.post('/auth/login', { email, password })
       localStorage.setItem('token', res.data.token)
-      navigate('/')
+      const payload = JSON.parse(atob(res.data.token.split('.')[1]))
+      if (payload.role === 'ADMIN') {
+              navigate('/admin')
+      } else {
+        navigate('/')
+      }
     } catch (err) {
       setError(err.response?.data?.message || 'Login failed')
     }

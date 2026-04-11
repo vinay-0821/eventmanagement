@@ -10,6 +10,8 @@ const session = require('express-session')
 const eventRoutes = require('./routes/eventRoutes')
 const systemEventRoutes = require('./routes/systemEventsRoutes')
 
+const adminRoutes = require('./routes/adminRoutes')   // ← NEW
+
 const app = express()
 
 app.use(cors())
@@ -18,6 +20,8 @@ app.use(express.json())
 app.use('/api/auth', authRoutes)
 
 app.use('/api/system-events', systemEventRoutes)
+
+app.use('/api/admin', adminRoutes)   // ← NEW
 
 app.use(
   session({

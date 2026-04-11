@@ -131,23 +131,24 @@ function Dashboard() {
     }
   }
 
-  const handleAddToCalendar = async (eventId) => {
+  const handleAddToCalendar = async (eventId, type) => {
     setCalendarLoading(eventId)
     setCalendarSuccess(null)
+
     try {
-      const res = await api.post(`/events/${eventId}/add-to-calendar`)
+      const res = await api.post(`/events/${eventId}/add-to-calendar`, {
+        type   // 👈 PASS TYPE
+      })
+
       setCalendarSuccess(eventId)
-      // Open the Google Calendar event in a new tab
+
       if (res.data.calendarEventLink) {
         window.open(res.data.calendarEventLink, '_blank')
       }
+
     } catch (err) {
       const msg = err.response?.data?.message || 'Failed to add to calendar'
-      if (msg.includes('sign in with Google')) {
-        setError('Please log in via Google OAuth to use calendar sync.')
-      } else {
-        setError(msg)
-      }
+      setError(msg)
     } finally {
       setCalendarLoading(null)
     }
@@ -208,7 +209,7 @@ function Dashboard() {
                     <div className="card-actions">
                       <button
                         className="calendar-btn"
-                        onClick={() => handleAddToCalendar(event.id)}
+                        onClick={() => handleAddToCalendar(event.id, 'SYSTEM')}
                         disabled={calendarLoading === event.id}
                       >
                         {calendarLoading === event.id ? '⏳ Adding...' : '📅 Add to Calendar'}
@@ -304,7 +305,7 @@ function Dashboard() {
                               <button className="delete-btn" onClick={() => setDeleteConfirmId(event.id)}>🗑️ Delete</button>
                               <button
                                 className="calendar-btn"
-                                onClick={() => handleAddToCalendar(event.id)}
+                                onClick={() => handleAddToCalendar(event.id, 'USER')}
                                 disabled={calendarLoading === event.id}
                               >
                                 {calendarLoading === event.id
