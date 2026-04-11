@@ -1,4 +1,5 @@
 const db = require('../config/db')
+const auditLog = require('../utils/auditLogger')
 
 /* ============ DASHBOARD STATS ============ */
 exports.getStats = async (req, res) => {
@@ -9,9 +10,8 @@ exports.getStats = async (req, res) => {
     const [[{ pendingEvents }]] = await db.query("SELECT COUNT(*) AS pendingEvents FROM events WHERE status = 'PENDING'")
     const [[{ syncedEvents }]] = await db.query("SELECT COUNT(*) AS syncedEvents FROM events WHERE status = 'SYNCED'")
     const [[{ failedEvents }]] = await db.query("SELECT COUNT(*) AS failedEvents FROM events WHERE status = 'FAILED'")
-    const [[{ totalSyncLogs }]] = await db.query('SELECT COUNT(*) AS totalSyncLogs FROM sync_logs')
-    const [[{ failedSyncs }]] = await db.query("SELECT COUNT(*) AS failedSyncs FROM sync_logs WHERE status = 'FAILED'")
     const [[{ totalAuditLogs }]] = await db.query('SELECT COUNT(*) AS totalAuditLogs FROM audit_logs')
+    const [[{ failedAuditLogs }]] = await db.query("SELECT COUNT(*) AS failedAuditLogs FROM audit_logs WHERE status = 'FAILED'")
     const [[{ adminUsers }]] = await db.query("SELECT COUNT(*) AS adminUsers FROM users WHERE role = 'ADMIN'")
 
     res.json({
@@ -22,9 +22,8 @@ exports.getStats = async (req, res) => {
       pendingEvents,
       syncedEvents,
       failedEvents,
-      totalSyncLogs,
-      failedSyncs,
-      totalAuditLogs
+      totalAuditLogs,
+      failedAuditLogs
     })
   } catch (err) {
     res.status(500).json({ message: err.message })
@@ -53,14 +52,17 @@ exports.updateUserRole = async (req, res) => {
       return res.status(400).json({ message: 'Invalid role' })
     }
 
-    // Prevent admin from demoting themselves
     if (parseInt(id) === req.user.id && role === 'USER') {
       return res.status(400).json({ message: 'Cannot demote yourself' })
     }
 
     await db.query('UPDATE users SET role = ? WHERE id = ?', [role, id])
+
+    await auditLog({ userId: req.user.id, action: 'ADMIN_USER_ROLE_CHANGE', tableName: 'users', recordId: id, req, status: 'SUCCESS', message: `Changed user #${id} role to ${role}` })
+
     res.json({ message: 'User role updated' })
   } catch (err) {
+    await auditLog({ userId: req.user?.id, action: 'ADMIN_USER_ROLE_CHANGE', tableName: 'users', recordId: req.params.id, req, status: 'FAILED', message: err.message })
     res.status(500).json({ message: err.message })
   }
 }
@@ -74,9 +76,16 @@ exports.deleteUser = async (req, res) => {
       return res.status(400).json({ message: 'Cannot delete yourself' })
     }
 
+    // Get name before deletion for log
+    const [[target]] = await db.query('SELECT name, email FROM users WHERE id = ?', [id])
+
     await db.query('DELETE FROM users WHERE id = ?', [id])
+
+    await auditLog({ userId: req.user.id, action: 'ADMIN_USER_DELETE', tableName: 'users', recordId: id, req, status: 'SUCCESS', message: `Deleted user: ${target?.name} (${target?.email})` })
+
     res.json({ message: 'User deleted' })
   } catch (err) {
+    await auditLog({ userId: req.user?.id, action: 'ADMIN_USER_DELETE', tableName: 'users', recordId: req.params.id, req, status: 'FAILED', message: err.message })
     res.status(500).json({ message: err.message })
   }
 }
@@ -100,9 +109,16 @@ exports.getAllEvents = async (req, res) => {
 exports.deleteEvent = async (req, res) => {
   try {
     const { id } = req.params
+
+    const [[event]] = await db.query('SELECT title FROM events WHERE id = ?', [id])
+
     await db.query('DELETE FROM events WHERE id = ?', [id])
+
+    await auditLog({ userId: req.user.id, action: 'ADMIN_EVENT_DELETE', tableName: 'events', recordId: id, req, status: 'SUCCESS', message: `Admin deleted event: "${event?.title}"` })
+
     res.json({ message: 'Event deleted' })
   } catch (err) {
+    await auditLog({ userId: req.user?.id, action: 'ADMIN_EVENT_DELETE', tableName: 'events', recordId: req.params.id, req, status: 'FAILED', message: err.message })
     res.status(500).json({ message: err.message })
   }
 }
@@ -127,8 +143,12 @@ exports.createSystemEvent = async (req, res) => {
       'INSERT INTO system_events (title, description, start_time, end_time, location) VALUES (?, ?, ?, ?, ?)',
       [title, description, start_time, end_time, location || null]
     )
+
+    await auditLog({ userId: req.user.id, action: 'ADMIN_SYSTEM_EVENT_CREATE', tableName: 'system_events', recordId: result.insertId, req, status: 'SUCCESS', message: `Created system event: "${title}"` })
+
     res.status(201).json({ message: 'System event created', id: result.insertId })
   } catch (err) {
+    await auditLog({ userId: req.user?.id, action: 'ADMIN_SYSTEM_EVENT_CREATE', tableName: 'system_events', req, status: 'FAILED', message: err.message })
     res.status(500).json({ message: err.message })
   }
 }
@@ -141,8 +161,12 @@ exports.updateSystemEvent = async (req, res) => {
       'UPDATE system_events SET title=?, description=?, start_time=?, end_time=?, location=? WHERE id=?',
       [title, description, start_time, end_time, location, id]
     )
+
+    await auditLog({ userId: req.user.id, action: 'ADMIN_SYSTEM_EVENT_UPDATE', tableName: 'system_events', recordId: id, req, status: 'SUCCESS', message: `Updated system event: "${title}"` })
+
     res.json({ message: 'System event updated' })
   } catch (err) {
+    await auditLog({ userId: req.user?.id, action: 'ADMIN_SYSTEM_EVENT_UPDATE', tableName: 'system_events', recordId: req.params.id, req, status: 'FAILED', message: err.message })
     res.status(500).json({ message: err.message })
   }
 }
@@ -150,27 +174,16 @@ exports.updateSystemEvent = async (req, res) => {
 exports.deleteSystemEvent = async (req, res) => {
   try {
     const { id } = req.params
+
+    const [[event]] = await db.query('SELECT title FROM system_events WHERE id = ?', [id])
+
     await db.query('DELETE FROM system_events WHERE id=?', [id])
+
+    await auditLog({ userId: req.user.id, action: 'ADMIN_SYSTEM_EVENT_DELETE', tableName: 'system_events', recordId: id, req, status: 'SUCCESS', message: `Deleted system event: "${event?.title}"` })
+
     res.json({ message: 'System event deleted' })
   } catch (err) {
-    res.status(500).json({ message: err.message })
-  }
-}
-
-/* ============ SYNC LOGS ============ */
-exports.getSyncLogs = async (req, res) => {
-  try {
-    const limit = parseInt(req.query.limit) || 100
-    const [logs] = await db.query(
-      `SELECT sl.*, u.name AS user_name, e.title AS event_title 
-       FROM sync_logs sl 
-       JOIN users u ON sl.user_id = u.id 
-       JOIN events e ON sl.event_id = e.id 
-       ORDER BY sl.created_at DESC LIMIT ?`,
-      [limit]
-    )
-    res.json(logs)
-  } catch (err) {
+    await auditLog({ userId: req.user?.id, action: 'ADMIN_SYSTEM_EVENT_DELETE', tableName: 'system_events', recordId: req.params.id, req, status: 'FAILED', message: err.message })
     res.status(500).json({ message: err.message })
   }
 }
@@ -178,7 +191,7 @@ exports.getSyncLogs = async (req, res) => {
 /* ============ AUDIT LOGS ============ */
 exports.getAuditLogs = async (req, res) => {
   try {
-    const limit = parseInt(req.query.limit) || 100
+    const limit = parseInt(req.query.limit) || 200
     const [logs] = await db.query(
       `SELECT al.*, u.name AS user_name 
        FROM audit_logs al 

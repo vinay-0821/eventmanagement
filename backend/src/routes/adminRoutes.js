@@ -27,8 +27,7 @@ router.post('/system-events', adminController.createSystemEvent)
 router.put('/system-events/:id', adminController.updateSystemEvent)
 router.delete('/system-events/:id', adminController.deleteSystemEvent)
 
-// Logs
-router.get('/sync-logs', adminController.getSyncLogs)
+// Audit Logs
 router.get('/audit-logs', adminController.getAuditLogs)
 
 // OAuth Tokens

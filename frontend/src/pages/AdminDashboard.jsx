@@ -2,7 +2,21 @@ import { useState, useEffect, useCallback } from 'react'
 import api from '../services/api'
 import './AdminDashboard.css'
 
-const TABS = ['Overview', 'Users', 'Events', 'System Events', 'Sync Logs', 'Audit Logs', 'OAuth Tokens']
+const TABS = ['Overview', 'Users', 'Events', 'System Events', 'Audit Logs', 'OAuth Tokens']
+
+const ACTION_COLORS = {
+  USER_LOGIN: 'badge-create',
+  USER_REGISTER: 'badge-update',
+  EVENT_CREATE: 'badge-create',
+  EVENT_UPDATE: 'badge-update',
+  EVENT_DELETE: 'badge-delete',
+  ADMIN_USER_ROLE_CHANGE: 'badge-update',
+  ADMIN_USER_DELETE: 'badge-delete',
+  ADMIN_EVENT_DELETE: 'badge-delete',
+  ADMIN_SYSTEM_EVENT_CREATE: 'badge-create',
+  ADMIN_SYSTEM_EVENT_UPDATE: 'badge-update',
+  ADMIN_SYSTEM_EVENT_DELETE: 'badge-delete',
+}
 
 const StatusBadge = ({ status }) => {
   const map = {
@@ -12,6 +26,10 @@ const StatusBadge = ({ status }) => {
     CREATE: 'badge-create', UPDATE: 'badge-update', DELETE: 'badge-delete',
   }
   return <span className={`badge ${map[status] || 'badge-default'}`}>{status}</span>
+}
+
+const ActionBadge = ({ action }) => {
+  return <span className={`badge ${ACTION_COLORS[action] || 'badge-default'}`}>{action}</span>
 }
 
 const formatDt = (v) => {
@@ -44,8 +62,8 @@ function OverviewTab({ stats, activity }) {
         <StatCard icon="🌐" label="System Events" value={stats.totalSystemEvents} color="green" />
         <StatCard icon="⏳" label="Pending Sync" value={stats.pendingEvents} color="orange" />
         <StatCard icon="✅" label="Synced Events" value={stats.syncedEvents} color="green" />
-        <StatCard icon="❌" label="Failed Syncs" value={stats.failedSyncs} color="red" />
         <StatCard icon="📋" label="Audit Logs" value={stats.totalAuditLogs} color="gray" />
+        <StatCard icon="⚠️" label="Failed Actions" value={stats.failedAuditLogs} color="red" />
       </div>
 
       <div className="overview-bottom">
@@ -69,7 +87,7 @@ function OverviewTab({ stats, activity }) {
         </div>
 
         <div className="sync-breakdown">
-          <h3 className="panel-title">🔄 Sync Status Breakdown</h3>
+          <h3 className="panel-title">🔄 Event Sync Status</h3>
           <div className="donut-wrap">
             <div className="donut-legend">
               <div className="legend-item">
@@ -125,10 +143,7 @@ function UsersTab({ users, onRoleChange, onDelete }) {
                 <td className="td-date">{formatDt(u.created_at)}</td>
                 <td>
                   <div className="action-row">
-                    <button
-                      className="btn-role"
-                      onClick={() => onRoleChange(u.id, u.role === 'ADMIN' ? 'USER' : 'ADMIN')}
-                    >
+                    <button className="btn-role" onClick={() => onRoleChange(u.id, u.role === 'ADMIN' ? 'USER' : 'ADMIN')}>
                       {u.role === 'ADMIN' ? '⬇ Demote' : '⬆ Promote'}
                     </button>
                     <button className="btn-del" onClick={() => onDelete(u.id)}>🗑</button>
@@ -248,8 +263,8 @@ function SystemEventsTab({ events, onRefresh }) {
           <div className="form-grid">
             <input className="form-input" placeholder="Title *" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
             <input className="form-input" placeholder="Location" value={form.location} onChange={e => setForm({ ...form, location: e.target.value })} />
-            <input className="form-input" type="datetime-local" placeholder="Start *" value={form.start_time} onChange={e => setForm({ ...form, start_time: e.target.value })} />
-            <input className="form-input" type="datetime-local" placeholder="End *" value={form.end_time} onChange={e => setForm({ ...form, end_time: e.target.value })} />
+            <input className="form-input" type="datetime-local" value={form.start_time} onChange={e => setForm({ ...form, start_time: e.target.value })} />
+            <input className="form-input" type="datetime-local" value={form.end_time} onChange={e => setForm({ ...form, end_time: e.target.value })} />
             <textarea className="form-input form-textarea" placeholder="Description" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
           </div>
           <div className="form-actions">
@@ -288,65 +303,32 @@ function SystemEventsTab({ events, onRefresh }) {
   )
 }
 
-function SyncLogsTab({ logs }) {
-  const [statusFilter, setStatusFilter] = useState('ALL')
-  const [actionFilter, setActionFilter] = useState('ALL')
-  const filtered = logs.filter(l =>
-    (statusFilter === 'ALL' || l.status === statusFilter) &&
-    (actionFilter === 'ALL' || l.action === actionFilter)
-  )
-  return (
-    <div className="tab-content">
-      <div className="tab-toolbar">
-        <select className="filter-select" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
-          <option value="ALL">All Statuses</option>
-          <option value="SUCCESS">Success</option>
-          <option value="FAILED">Failed</option>
-        </select>
-        <select className="filter-select" value={actionFilter} onChange={e => setActionFilter(e.target.value)}>
-          <option value="ALL">All Actions</option>
-          <option value="CREATE">Create</option>
-          <option value="UPDATE">Update</option>
-          <option value="DELETE">Delete</option>
-        </select>
-        <span className="record-count">{filtered.length} logs</span>
-      </div>
-      <div className="table-wrap">
-        <table className="data-table">
-          <thead>
-            <tr><th>ID</th><th>User</th><th>Event</th><th>Action</th><th>Status</th><th>Message</th><th>Time</th></tr>
-          </thead>
-          <tbody>
-            {filtered.map(l => (
-              <tr key={l.id}>
-                <td className="td-id">#{l.id}</td>
-                <td>{l.user_name}</td>
-                <td>{l.event_title}</td>
-                <td><StatusBadge status={l.action} /></td>
-                <td><StatusBadge status={l.status} /></td>
-                <td className="td-msg">{l.message || '—'}</td>
-                <td className="td-date">{formatDt(l.created_at)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  )
-}
-
 function AuditLogsTab({ logs }) {
   const [statusFilter, setStatusFilter] = useState('ALL')
+  const [actionFilter, setActionFilter] = useState('ALL')
   const [search, setSearch] = useState('')
+
+  // Build unique action list from logs
+  const uniqueActions = [...new Set(logs.map(l => l.action))].sort()
+
   const filtered = logs.filter(l =>
     (statusFilter === 'ALL' || l.status === statusFilter) &&
-    (l.action.toLowerCase().includes(search.toLowerCase()) ||
-      (l.user_name || '').toLowerCase().includes(search.toLowerCase()))
+    (actionFilter === 'ALL' || l.action === actionFilter) &&
+    (
+      l.action.toLowerCase().includes(search.toLowerCase()) ||
+      (l.user_name || '').toLowerCase().includes(search.toLowerCase()) ||
+      (l.message || '').toLowerCase().includes(search.toLowerCase())
+    )
   )
+
   return (
     <div className="tab-content">
       <div className="tab-toolbar">
-        <input className="search-input" placeholder="Search action or user..." value={search} onChange={e => setSearch(e.target.value)} />
+        <input className="search-input" placeholder="Search user, action, message..." value={search} onChange={e => setSearch(e.target.value)} />
+        <select className="filter-select" value={actionFilter} onChange={e => setActionFilter(e.target.value)}>
+          <option value="ALL">All Actions</option>
+          {uniqueActions.map(a => <option key={a} value={a}>{a}</option>)}
+        </select>
         <select className="filter-select" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
           <option value="ALL">All Statuses</option>
           <option value="SUCCESS">Success</option>
@@ -360,11 +342,13 @@ function AuditLogsTab({ logs }) {
             <tr><th>ID</th><th>User</th><th>Action</th><th>Table</th><th>Record</th><th>IP</th><th>Status</th><th>Message</th><th>Time</th></tr>
           </thead>
           <tbody>
-            {filtered.map(l => (
+            {filtered.length === 0 ? (
+              <tr><td colSpan="9" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-dim)' }}>No audit logs yet. Actions like login, register, create/edit/delete events will appear here.</td></tr>
+            ) : filtered.map(l => (
               <tr key={l.id}>
                 <td className="td-id">#{l.id}</td>
-                <td>{l.user_name || <em>System</em>}</td>
-                <td><strong>{l.action}</strong></td>
+                <td>{l.user_name || <em style={{ color: 'var(--text-dim)' }}>System</em>}</td>
+                <td><ActionBadge action={l.action} /></td>
                 <td>{l.table_name || '—'}</td>
                 <td>{l.record_id ? `#${l.record_id}` : '—'}</td>
                 <td className="td-ip">{l.ip_address || '—'}</td>
@@ -426,7 +410,6 @@ export default function AdminDashboard() {
   const [users, setUsers] = useState([])
   const [events, setEvents] = useState([])
   const [systemEvents, setSystemEvents] = useState([])
-  const [syncLogs, setSyncLogs] = useState([])
   const [auditLogs, setAuditLogs] = useState([])
   const [oauthTokens, setOauthTokens] = useState([])
 
@@ -434,13 +417,12 @@ export default function AdminDashboard() {
     setLoading(true)
     setError('')
     try {
-      const [s, act, u, ev, sys, sync, audit, oauth] = await Promise.all([
+      const [s, act, u, ev, sys, audit, oauth] = await Promise.all([
         api.get('/admin/stats'),
         api.get('/admin/activity'),
         api.get('/admin/users'),
         api.get('/admin/events'),
         api.get('/admin/system-events'),
-        api.get('/admin/sync-logs'),
         api.get('/admin/audit-logs'),
         api.get('/admin/oauth-tokens'),
       ])
@@ -449,7 +431,6 @@ export default function AdminDashboard() {
       setUsers(u.data)
       setEvents(ev.data)
       setSystemEvents(sys.data)
-      setSyncLogs(sync.data)
       setAuditLogs(audit.data)
       setOauthTokens(oauth.data)
     } catch (err) {
@@ -485,9 +466,18 @@ export default function AdminDashboard() {
     } catch (err) { alert(err.response?.data?.message || 'Error') }
   }
 
+  const TAB_ICONS = { 'Overview': '📊', 'Users': '👥', 'Events': '📅', 'System Events': '🌐', 'Audit Logs': '📋', 'OAuth Tokens': '🔑' }
+  const TAB_SUBS = {
+    'Overview': 'Platform-wide statistics and activity',
+    'Users': 'Manage user accounts and roles',
+    'Events': 'View and manage all user-created events',
+    'System Events': 'Create and manage public system events',
+    'Audit Logs': 'Full audit trail — logins, registrations, event changes',
+    'OAuth Tokens': 'Google OAuth connection status per user',
+  }
+
   return (
     <div className="admin-shell">
-      {/* Sidebar */}
       <aside className="admin-sidebar">
         <div className="sidebar-brand">
           <span className="brand-icon">⚙️</span>
@@ -503,9 +493,7 @@ export default function AdminDashboard() {
               className={`nav-item ${activeTab === tab ? 'nav-item-active' : ''}`}
               onClick={() => setActiveTab(tab)}
             >
-              <span className="nav-item-icon">
-                {{ 'Overview': '📊', 'Users': '👥', 'Events': '📅', 'System Events': '🌐', 'Sync Logs': '🔄', 'Audit Logs': '📋', 'OAuth Tokens': '🔑' }[tab]}
-              </span>
+              <span className="nav-item-icon">{TAB_ICONS[tab]}</span>
               {tab}
             </button>
           ))}
@@ -515,20 +503,11 @@ export default function AdminDashboard() {
         </div>
       </aside>
 
-      {/* Main area */}
       <main className="admin-main">
         <header className="admin-header">
           <div>
             <h1 className="page-title">{activeTab}</h1>
-            <p className="page-sub">
-              {activeTab === 'Overview' && 'Platform-wide statistics and activity'}
-              {activeTab === 'Users' && 'Manage user accounts and roles'}
-              {activeTab === 'Events' && 'View and manage all user-created events'}
-              {activeTab === 'System Events' && 'Create and manage public system events'}
-              {activeTab === 'Sync Logs' && 'Google Calendar sync operation history'}
-              {activeTab === 'Audit Logs' && 'Full audit trail of system actions'}
-              {activeTab === 'OAuth Tokens' && 'Google OAuth connection status per user'}
-            </p>
+            <p className="page-sub">{TAB_SUBS[activeTab]}</p>
           </div>
           <button className="refresh-btn" onClick={fetchAll} disabled={loading}>
             {loading ? '⟳ Loading...' : '⟳ Refresh'}
@@ -544,13 +523,12 @@ export default function AdminDashboard() {
           </div>
         ) : (
           <div className="tab-body">
-            {activeTab === 'Overview' && <OverviewTab stats={stats} activity={activity} />}
-            {activeTab === 'Users' && <UsersTab users={users} onRoleChange={handleUserRoleChange} onDelete={handleUserDelete} />}
-            {activeTab === 'Events' && <EventsTab events={events} onDelete={handleEventDelete} />}
+            {activeTab === 'Overview'      && <OverviewTab stats={stats} activity={activity} />}
+            {activeTab === 'Users'         && <UsersTab users={users} onRoleChange={handleUserRoleChange} onDelete={handleUserDelete} />}
+            {activeTab === 'Events'        && <EventsTab events={events} onDelete={handleEventDelete} />}
             {activeTab === 'System Events' && <SystemEventsTab events={systemEvents} onRefresh={fetchAll} />}
-            {activeTab === 'Sync Logs' && <SyncLogsTab logs={syncLogs} />}
-            {activeTab === 'Audit Logs' && <AuditLogsTab logs={auditLogs} />}
-            {activeTab === 'OAuth Tokens' && <OAuthTab tokens={oauthTokens} />}
+            {activeTab === 'Audit Logs'    && <AuditLogsTab logs={auditLogs} />}
+            {activeTab === 'OAuth Tokens'  && <OAuthTab tokens={oauthTokens} />}
           </div>
         )}
       </main>
