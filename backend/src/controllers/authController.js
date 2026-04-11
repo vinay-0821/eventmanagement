@@ -1,6 +1,6 @@
 const db = require('../config/db')
 const bcrypt = require('bcrypt')
-const generateToken = require('../utils/generatetoken')
+const generateToken = require('../utils/generateToken')
 
 /* ===================== REGISTER ===================== */
 exports.register = async (req, res) => {

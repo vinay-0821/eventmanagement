@@ -1,4 +1,5 @@
 const db = require('../config/db')
+const { createCalendarEvent } = require('../services/googleCalendarServices')
 
 /* ================= GET USER EVENTS ================= */
 exports.getUserEvents = async (req, res) => {
@@ -101,6 +102,46 @@ exports.deleteEvent = async (req, res) => {
     res.json({ message: 'Event deleted successfully' })
 
   } catch (err) {
+    res.status(500).json({ message: err.message })
+  }
+}
+
+exports.addToCalendar = async (req, res) => {
+  try {
+    const userId = req.user.id
+    const eventId = req.params.id
+
+    // Fetch the event (must belong to user OR be a system event)
+    const [rows] = await db.query(
+      'SELECT * FROM events WHERE id = ?',
+      [eventId]
+    )
+
+    if (rows.length === 0) {
+      return res.status(404).json({ message: 'Event not found' })
+    }
+
+    const event = rows[0]
+
+    const calendarEvent = await createCalendarEvent(userId, {
+      title: event.title,
+      description: event.description || '',
+      start_time: new Date(event.start_time).toISOString(),
+      end_time: new Date(event.end_time).toISOString()
+    })
+
+    res.json({
+      message: 'Event added to Google Calendar',
+      calendarEventId: calendarEvent.id,
+      calendarEventLink: calendarEvent.htmlLink
+    })
+
+  } catch (err) {
+    if (err.message === 'Google account not connected') {
+      return res.status(403).json({ 
+        message: 'Please sign in with Google to add events to your calendar' 
+      })
+    }
     res.status(500).json({ message: err.message })
   }
 }

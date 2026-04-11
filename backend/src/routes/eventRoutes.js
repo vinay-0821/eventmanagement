@@ -13,4 +13,7 @@ router.put('/:id', authenticate, eventController.updateEvent)
 
 router.delete('/:id', authenticate, eventController.deleteEvent)
 
+// Add event to Google Calendar
+router.post('/:id/add-to-calendar', authenticate, eventController.addToCalendar)
+
 module.exports = router

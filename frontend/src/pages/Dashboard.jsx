@@ -16,6 +16,9 @@ function Dashboard() {
     return localStorage.getItem('token')
   })
 
+  const [calendarLoading, setCalendarLoading] = useState(null)
+  const [calendarSuccess, setCalendarSuccess] = useState(null)
+
   const [systemEvents, setSystemEvents] = useState([])
   const [myEvents, setMyEvents] = useState([])
   const [error, setError] = useState('')
@@ -128,6 +131,28 @@ function Dashboard() {
     }
   }
 
+  const handleAddToCalendar = async (eventId) => {
+    setCalendarLoading(eventId)
+    setCalendarSuccess(null)
+    try {
+      const res = await api.post(`/events/${eventId}/add-to-calendar`)
+      setCalendarSuccess(eventId)
+      // Open the Google Calendar event in a new tab
+      if (res.data.calendarEventLink) {
+        window.open(res.data.calendarEventLink, '_blank')
+      }
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Failed to add to calendar'
+      if (msg.includes('sign in with Google')) {
+        setError('Please log in via Google OAuth to use calendar sync.')
+      } else {
+        setError(msg)
+      }
+    } finally {
+      setCalendarLoading(null)
+    }
+  }
+
   return (
     <div className="dashboard-page">
       <nav className="dashboard-nav">
@@ -179,6 +204,17 @@ function Dashboard() {
                     {formatTime(event.start_time)}
                     {event.end_time && <> → {formatTime(event.end_time)}</>}
                   </div>
+                  {token && (
+                    <div className="card-actions">
+                      <button
+                        className="calendar-btn"
+                        onClick={() => handleAddToCalendar(event.id)}
+                        disabled={calendarLoading === event.id}
+                      >
+                        {calendarLoading === event.id ? '⏳ Adding...' : '📅 Add to Calendar'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -266,6 +302,17 @@ function Dashboard() {
                             <div className="card-actions">
                               <button className="edit-btn" onClick={() => startEdit(event)}>✏️ Edit</button>
                               <button className="delete-btn" onClick={() => setDeleteConfirmId(event.id)}>🗑️ Delete</button>
+                              <button
+                                className="calendar-btn"
+                                onClick={() => handleAddToCalendar(event.id)}
+                                disabled={calendarLoading === event.id}
+                              >
+                                {calendarLoading === event.id
+                                  ? '⏳ Adding...'
+                                  : calendarSuccess === event.id
+                                  ? '✅ Added!'
+                                  : '📅 Add to Calendar'}
+                              </button>
                             </div>
                           )}
                         </>
