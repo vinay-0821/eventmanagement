@@ -1,14 +1,27 @@
 const { google } = require('googleapis')
 const db = require('../config/db')
 
-async function createCalendarEvent(userId, eventData) {
+async function writeSyncLog({ userId, eventId, action, status, message }) {
+  try {
+    await db.query(
+      `INSERT INTO sync_logs (user_id, event_id, action, status, message) VALUES (?, ?, ?, ?, ?)`,
+      [userId, eventId, action, status, message]
+    )
+  } catch (e) {
+    console.error('Failed to write sync log:', e.message)
+  }
+}
+
+async function createCalendarEvent(userId, eventData, eventId) {
   const [tokens] = await db.query(
     'SELECT * FROM oauth_tokens WHERE user_id = ?',
     [userId]
   )
 
   if (tokens.length === 0) {
-    throw new Error('Google account not connected')
+    const err = new Error('Google account not connected')
+    err.code = 'GOOGLE_NOT_CONNECTED'
+    throw err
   }
 
   const tokenData = tokens[0]
@@ -41,12 +54,49 @@ async function createCalendarEvent(userId, eventData) {
     }
   }
 
-  const response = await calendar.events.insert({
-    calendarId: 'primary',
-    resource: event
-  })
+  try {
+    const response = await calendar.events.insert({
+      calendarId: 'primary',
+      resource: event
+    })
 
-  return response.data
+    // Write sync log - SUCCESS
+    if (eventId) {
+      await writeSyncLog({
+        userId,
+        eventId,
+        action: 'CREATE',
+        status: 'SUCCESS',
+        message: `Event "${eventData.title}" synced to Google Calendar. Calendar ID: ${response.data.id}`
+      })
+
+      // Update event status to SYNCED
+      await db.query(
+        `UPDATE events SET status = 'SYNCED', google_event_id = ? WHERE id = ?`,
+        [response.data.id, eventId]
+      )
+    }
+
+    return response.data
+  } catch (err) {
+    // Write sync log - FAILED
+    if (eventId) {
+      await writeSyncLog({
+        userId,
+        eventId,
+        action: 'CREATE',
+        status: 'FAILED',
+        message: err.message
+      })
+
+      // Update event status to FAILED
+      await db.query(
+        `UPDATE events SET status = 'FAILED' WHERE id = ?`,
+        [eventId]
+      )
+    }
+    throw err
+  }
 }
 
 module.exports = { createCalendarEvent }

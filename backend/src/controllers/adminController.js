@@ -222,6 +222,24 @@ exports.getOAuthTokens = async (req, res) => {
   }
 }
 
+/* ============ SYNC LOGS ============ */
+exports.getSyncLogs = async (req, res) => {
+  try {
+    const limit = parseInt(req.query.limit) || 200
+    const [logs] = await db.query(
+      `SELECT sl.*, u.name AS user_name, u.email AS user_email, e.title AS event_title
+       FROM sync_logs sl
+       LEFT JOIN users u ON sl.user_id = u.id
+       LEFT JOIN events e ON sl.event_id = e.id
+       ORDER BY sl.created_at DESC LIMIT ?`,
+      [limit]
+    )
+    res.json(logs)
+  } catch (err) {
+    res.status(500).json({ message: err.message })
+  }
+}
+
 /* ============ RECENT ACTIVITY FEED ============ */
 exports.getRecentActivity = async (req, res) => {
   try {

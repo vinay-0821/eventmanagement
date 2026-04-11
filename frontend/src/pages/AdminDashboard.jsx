@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import api from '../services/api'
 import './AdminDashboard.css'
 
-const TABS = ['Overview', 'Users', 'Events', 'System Events', 'Audit Logs', 'OAuth Tokens']
+const TABS = ['Overview', 'Users', 'Events', 'System Events', 'Audit Logs', 'Sync Logs', 'OAuth Tokens']
 
 const ACTION_COLORS = {
   USER_LOGIN: 'badge-create',
@@ -364,6 +364,64 @@ function AuditLogsTab({ logs }) {
   )
 }
 
+function SyncLogsTab({ logs }) {
+  const [statusFilter, setStatusFilter] = useState('ALL')
+  const [actionFilter, setActionFilter] = useState('ALL')
+  const [search, setSearch] = useState('')
+
+  const filtered = logs.filter(l =>
+    (statusFilter === 'ALL' || l.status === statusFilter) &&
+    (actionFilter === 'ALL' || l.action === actionFilter) &&
+    (
+      (l.user_name || '').toLowerCase().includes(search.toLowerCase()) ||
+      (l.event_title || '').toLowerCase().includes(search.toLowerCase()) ||
+      (l.message || '').toLowerCase().includes(search.toLowerCase())
+    )
+  )
+
+  return (
+    <div className="tab-content">
+      <div className="tab-toolbar">
+        <input className="search-input" placeholder="Search user, event, message..." value={search} onChange={e => setSearch(e.target.value)} />
+        <select className="filter-select" value={actionFilter} onChange={e => setActionFilter(e.target.value)}>
+          <option value="ALL">All Actions</option>
+          <option value="CREATE">CREATE</option>
+          <option value="UPDATE">UPDATE</option>
+          <option value="DELETE">DELETE</option>
+        </select>
+        <select className="filter-select" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+          <option value="ALL">All Statuses</option>
+          <option value="SUCCESS">Success</option>
+          <option value="FAILED">Failed</option>
+        </select>
+        <span className="record-count">{filtered.length} entries</span>
+      </div>
+      <div className="table-wrap">
+        <table className="data-table">
+          <thead>
+            <tr><th>ID</th><th>User</th><th>Event</th><th>Action</th><th>Status</th><th>Message</th><th>Time</th></tr>
+          </thead>
+          <tbody>
+            {filtered.length === 0 ? (
+              <tr><td colSpan="7" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-dim)' }}>No sync logs yet. Syncing events to Google Calendar will appear here.</td></tr>
+            ) : filtered.map(l => (
+              <tr key={l.id}>
+                <td className="td-id">#{l.id}</td>
+                <td>{l.user_name || <em style={{ color: 'var(--text-dim)' }}>Unknown</em>}</td>
+                <td>{l.event_title || <em style={{ color: 'var(--text-dim)' }}>#{l.event_id}</em>}</td>
+                <td><StatusBadge status={l.action} /></td>
+                <td><StatusBadge status={l.status} /></td>
+                <td className="td-msg">{l.message || '—'}</td>
+                <td className="td-date">{formatDt(l.created_at)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
 function OAuthTab({ tokens }) {
   return (
     <div className="tab-content">
@@ -411,19 +469,21 @@ export default function AdminDashboard() {
   const [events, setEvents] = useState([])
   const [systemEvents, setSystemEvents] = useState([])
   const [auditLogs, setAuditLogs] = useState([])
+  const [syncLogs, setSyncLogs] = useState([])
   const [oauthTokens, setOauthTokens] = useState([])
 
   const fetchAll = useCallback(async () => {
     setLoading(true)
     setError('')
     try {
-      const [s, act, u, ev, sys, audit, oauth] = await Promise.all([
+      const [s, act, u, ev, sys, audit, sync, oauth] = await Promise.all([
         api.get('/admin/stats'),
         api.get('/admin/activity'),
         api.get('/admin/users'),
         api.get('/admin/events'),
         api.get('/admin/system-events'),
         api.get('/admin/audit-logs'),
+        api.get('/admin/sync-logs'),
         api.get('/admin/oauth-tokens'),
       ])
       setStats(s.data)
@@ -432,6 +492,7 @@ export default function AdminDashboard() {
       setEvents(ev.data)
       setSystemEvents(sys.data)
       setAuditLogs(audit.data)
+      setSyncLogs(sync.data)
       setOauthTokens(oauth.data)
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load admin data')
@@ -466,7 +527,7 @@ export default function AdminDashboard() {
     } catch (err) { alert(err.response?.data?.message || 'Error') }
   }
 
-  const TAB_ICONS = { 'Overview': '📊', 'Users': '👥', 'Events': '📅', 'System Events': '🌐', 'Audit Logs': '📋', 'OAuth Tokens': '🔑' }
+  const TAB_ICONS = { 'Overview': '📊', 'Users': '👥', 'Events': '📅', 'System Events': '🌐', 'Audit Logs': '📋', 'Sync Logs': '🔄', 'OAuth Tokens': '🔑' }
   const TAB_SUBS = {
     'Overview': 'Platform-wide statistics and activity',
     'Users': 'Manage user accounts and roles',
@@ -528,6 +589,7 @@ export default function AdminDashboard() {
             {activeTab === 'Events'        && <EventsTab events={events} onDelete={handleEventDelete} />}
             {activeTab === 'System Events' && <SystemEventsTab events={systemEvents} onRefresh={fetchAll} />}
             {activeTab === 'Audit Logs'    && <AuditLogsTab logs={auditLogs} />}
+            {activeTab === 'Sync Logs'     && <SyncLogsTab logs={syncLogs} />}
             {activeTab === 'OAuth Tokens'  && <OAuthTab tokens={oauthTokens} />}
           </div>
         )}

@@ -157,7 +157,7 @@ exports.addToCalendar = async (req, res) => {
       description: event.description || '',
       start_time: new Date(event.start_time).toISOString(),
       end_time: new Date(event.end_time).toISOString()
-    })
+    }, type === 'USER' ? parseInt(eventId) : null)
 
     await auditLog({ userId, action: 'CALENDAR_ADD', tableName, recordId: eventId, req, status: 'SUCCESS', message: `Added event to Google Calendar: "${event.title}"` })
 
@@ -168,10 +168,11 @@ exports.addToCalendar = async (req, res) => {
     })
 
   } catch (err) {
-    if (err.message === 'Google account not connected') {
+    if (err.message === 'Google account not connected' || err.code === 'GOOGLE_NOT_CONNECTED') {
       await auditLog({ userId: req.user?.id, action: 'CALENDAR_ADD', tableName: req.body?.type === 'SYSTEM' ? 'system_events' : 'events', recordId: req.params.id, req, status: 'FAILED', message: 'Google account not connected' })
       return res.status(403).json({
-        message: 'Please sign in with Google to add events to your calendar'
+        message: 'Please sign in with Google to add events to your calendar',
+        google_not_connected: true
       })
     }
     await auditLog({ userId: req.user?.id, action: 'CALENDAR_ADD', tableName: req.body?.type === 'SYSTEM' ? 'system_events' : 'events', recordId: req.params.id, req, status: 'FAILED', message: err.message })

@@ -30,6 +30,9 @@ router.delete('/system-events/:id', adminController.deleteSystemEvent)
 // Audit Logs
 router.get('/audit-logs', adminController.getAuditLogs)
 
+// Sync Logs
+router.get('/sync-logs', adminController.getSyncLogs)
+
 // OAuth Tokens
 router.get('/oauth-tokens', adminController.getOAuthTokens)
 

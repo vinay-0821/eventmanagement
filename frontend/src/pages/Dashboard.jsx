@@ -4,6 +4,35 @@ import CreateEvent from '../components/CreateEvent'
 import { Link } from 'react-router-dom'
 import './Dashboard.css'
 
+const BACKEND_URL = 'http://localhost:5001'
+
+function GoogleConnectModal({ onClose }) {
+  const handleConnect = () => {
+    window.open(`${BACKEND_URL}/api/auth/google`, '_blank', 'width=600,height=700')
+    onClose()
+  }
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-box" onClick={e => e.stopPropagation()}>
+        <div className="modal-icon">🔗</div>
+        <h3 className="modal-title">Connect Google Account</h3>
+        <p className="modal-desc">
+          To add events to Google Calendar, you need to connect your Google account first.
+          Click below to sign in with Google and grant calendar access.
+        </p>
+        <div className="modal-actions">
+          <button className="btn-google-connect" onClick={handleConnect}>
+            <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" width={18} />
+            Sign in with Google
+          </button>
+          <button className="btn-modal-cancel" onClick={onClose}>Cancel</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function Dashboard() {
   const [token, setToken] = useState(() => {
     const params = new URLSearchParams(window.location.search)
@@ -18,6 +47,7 @@ function Dashboard() {
 
   const [calendarLoading, setCalendarLoading] = useState(null)
   const [calendarSuccess, setCalendarSuccess] = useState(null)
+  const [showGoogleModal, setShowGoogleModal] = useState(false)
 
   const [systemEvents, setSystemEvents] = useState([])
   const [myEvents, setMyEvents] = useState([])
@@ -147,8 +177,13 @@ function Dashboard() {
       }
 
     } catch (err) {
-      const msg = err.response?.data?.message || 'Failed to add to calendar'
-      setError(msg)
+      const data = err.response?.data
+      if (data?.google_not_connected) {
+        setShowGoogleModal(true)
+      } else {
+        const msg = data?.message || 'Failed to add to calendar'
+        setError(msg)
+      }
     } finally {
       setCalendarLoading(null)
     }
@@ -156,6 +191,7 @@ function Dashboard() {
 
   return (
     <div className="dashboard-page">
+      {showGoogleModal && <GoogleConnectModal onClose={() => setShowGoogleModal(false)} />}
       <nav className="dashboard-nav">
         <div className="nav-brand">
           <span className="nav-logo">📅</span>
